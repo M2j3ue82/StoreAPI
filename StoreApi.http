@@ -1,0 +1,220 @@
+### ==========================================================================
+### Store API - quick manual tests (Visual Studio 17.8+ / VS Code REST Client)
+### Start the API first (F5), then click "Send request" above each request.
+### Run them from top to bottom. Change the port below if yours is different.
+### ==========================================================================
+
+@host = http://localhost:5080
+
+### ---------------------------------------------------------------- Auth
+
+# @name adminLogin
+POST {{host}}/api/auth/login
+Content-Type: application/json
+
+{
+  "username": "admin",
+  "password": "Admin@123"
+}
+
+###
+
+# @name demoLogin
+POST {{host}}/api/auth/login
+Content-Type: application/json
+
+{
+  "username": "demo",
+  "password": "Demo@123"
+}
+
+###
+
+# Who am I? (uses the admin token from the first request)
+GET {{host}}/api/auth/me
+Authorization: Bearer {{adminLogin.response.body.$.token}}
+
+###
+
+# Register a new customer
+POST {{host}}/api/auth/register
+Content-Type: application/json
+
+{
+  "username": "newuser",
+  "email": "newuser@example.com",
+  "password": "MyStrongPass123"
+}
+
+### ---------------------------------------------------------------- Categories (public read)
+
+GET {{host}}/api/categories
+
+###
+
+GET {{host}}/api/categories/1
+
+###
+
+# Create (Admin)
+POST {{host}}/api/categories
+Authorization: Bearer {{adminLogin.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "name": "Toys",
+  "description": "Toys and games"
+}
+
+###
+
+# Update (Admin)
+PUT {{host}}/api/categories/5
+Authorization: Bearer {{adminLogin.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "name": "Toys & Games",
+  "description": "Toys, puzzles and board games"
+}
+
+###
+
+# Same request WITHOUT a token -> expect 401
+POST {{host}}/api/categories
+Content-Type: application/json
+
+{
+  "name": "Should fail",
+  "description": "no token"
+}
+
+###
+
+# With the normal user's token -> expect 403
+POST {{host}}/api/categories
+Authorization: Bearer {{demoLogin.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "name": "Should fail",
+  "description": "wrong role"
+}
+
+###
+
+# Delete (Admin) - 204 if the category is empty, 409 if it still has products
+DELETE {{host}}/api/categories/5
+Authorization: Bearer {{adminLogin.response.body.$.token}}
+
+### ---------------------------------------------------------------- Products
+
+GET {{host}}/api/products
+
+###
+
+# search + filter + paging
+GET {{host}}/api/products?search=mouse&categoryId=1&page=1&pageSize=5
+
+###
+
+GET {{host}}/api/products/1
+
+###
+
+# Create (Admin)
+POST {{host}}/api/products
+Authorization: Bearer {{adminLogin.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "name": "Laptop Stand",
+  "description": "Aluminium, adjustable height",
+  "price": 27.5,
+  "stock": 45,
+  "categoryId": 1
+}
+
+###
+
+# Update (Admin)
+PUT {{host}}/api/products/11
+Authorization: Bearer {{adminLogin.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "name": "Laptop Stand",
+  "description": "Aluminium, adjustable height, foldable",
+  "price": 29.9,
+  "stock": 40,
+  "categoryId": 1
+}
+
+###
+
+# Invalid category -> expect 400
+POST {{host}}/api/products
+Authorization: Bearer {{adminLogin.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "name": "Ghost product",
+  "price": 10,
+  "stock": 1,
+  "categoryId": 999
+}
+
+###
+
+# Delete (Admin)
+DELETE {{host}}/api/products/11
+Authorization: Bearer {{adminLogin.response.body.$.token}}
+
+### ---------------------------------------------------------------- Orders (login required)
+
+# Place an order as the demo user
+POST {{host}}/api/orders
+Authorization: Bearer {{demoLogin.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "items": [
+    { "productId": 1, "quantity": 2 },
+    { "productId": 8, "quantity": 1 }
+  ]
+}
+
+###
+
+# My orders (the admin would see every order)
+GET {{host}}/api/orders
+Authorization: Bearer {{demoLogin.response.body.$.token}}
+
+###
+
+GET {{host}}/api/orders/1
+Authorization: Bearer {{demoLogin.response.body.$.token}}
+
+###
+
+# Admin: Pending -> Shipped
+PUT {{host}}/api/orders/1/status
+Authorization: Bearer {{adminLogin.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "status": "Shipped"
+}
+
+###
+
+# Not enough stock -> expect 409
+POST {{host}}/api/orders
+Authorization: Bearer {{demoLogin.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "items": [
+    { "productId": 9, "quantity": 1000 }
+  ]
+}
